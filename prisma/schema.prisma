@@ -1,0 +1,160 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum InterventionType {
+  PHONE_CALL
+  COUNSELING
+  PARENT_MEETING
+  HOME_VISIT
+  REFERRAL
+}
+
+model User {
+  id          String   @id @default(cuid())
+  name        String
+  email       String   @unique
+  role        String
+  classes     Class[]
+  interventions Intervention[]
+  createdAt   DateTime @default(now())
+}
+
+model Class {
+  id          String   @id @default(cuid())
+  name        String
+  grade       String
+  teacherId   String
+  teacher     User     @relation(fields: [teacherId], references: [id])
+  enrollments Enrollment[]
+  attendances AttendanceRecord[]
+}
+
+model Student {
+  id             String   @id @default(cuid())
+  admissionNo    String   @unique
+  firstName      String
+  lastName       String
+  guardians      Guardian[]
+  enrollments    Enrollment[]
+  attendances    AttendanceRecord[]
+  riskSnapshots  RiskSnapshot[]
+  interventions  Intervention[]
+  cases          Case[]
+  createdAt      DateTime @default(now())
+}
+
+model Enrollment {
+  id         String   @id @default(cuid())
+  studentId  String
+  classId    String
+  startDate  DateTime
+  endDate    DateTime?
+  student    Student  @relation(fields: [studentId], references: [id])
+  class      Class    @relation(fields: [classId], references: [id])
+
+  @@unique([studentId, classId, startDate])
+}
+
+model Guardian {
+  id          String  @id @default(cuid())
+  studentId   String
+  fullName    String
+  phone       String
+  relationship String
+  isPrimary   Boolean @default(false)
+  optedOut    Boolean @default(false)
+  student     Student @relation(fields: [studentId], references: [id])
+}
+
+model AttendanceRecord {
+  id             String           @id @default(cuid())
+  studentId      String
+  classId        String
+  date           DateTime
+  status         AttendanceStatus
+  isExcused      Boolean          @default(false)
+  capturedBy     String
+  capturedAt     DateTime         @default(now())
+  student        Student          @relation(fields: [studentId], references: [id])
+  class          Class            @relation(fields: [classId], references: [id])
+
+  @@unique([studentId, classId, date])
+}
+
+model RiskSnapshot {
+  id          String   @id @default(cuid())
+  studentId   String
+  date        DateTime
+  score       Int
+  level       RiskLevel
+  reasons     String
+  student     Student  @relation(fields: [studentId], references: [id])
+
+  @@index([studentId, date])
+}
+
+model Case {
+  id           String   @id @default(cuid())
+  studentId     String
+  status        String
+  openedAt      DateTime @default(now())
+  closedAt      DateTime?
+  ownerRole     String
+  latestSummary String?
+  student       Student  @relation(fields: [studentId], references: [id])
+  interventions Intervention[]
+}
+
+model Intervention {
+  id           String           @id @default(cuid())
+  studentId    String
+  caseId       String?
+  type         InterventionType
+  actorUserId  String
+  actionDate   DateTime
+  notes        String
+  outcome      String?
+  followUpDate DateTime?
+  student      Student          @relation(fields: [studentId], references: [id])
+  actor        User             @relation(fields: [actorUserId], references: [id])
+  case         Case?            @relation(fields: [caseId], references: [id])
+}
+
+model MessageLog {
+  id            String   @id @default(cuid())
+  studentId     String
+  guardianPhone String
+  templateKey   String
+  body          String
+  sentAt        DateTime @default(now())
+  status        String
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String
+  action      String
+  targetType  String
+  targetId    String
+  payload     String
+  createdAt   DateTime @default(now())
+}
